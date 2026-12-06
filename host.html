@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Trivia Night Live · Anfitrión</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<link rel="stylesheet" href="/style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+<div id="app"><div class="wrap"><div class="logo">Trivia <span>Night</span> Live</div><p class="muted">Cargando…</p></div></div>
+<div class="status" id="status" hidden>Reconectando con el servidor del juego…</div>
+<script>
+(() => {
+'use strict';
+const app = document.getElementById('app');
+const statusEl = document.getElementById('status');
+const LET = ['A','B','C','D'];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls = { get(k){ try { return localStorage.getItem(k); } catch { return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch {} } };
+function toast(msg){ const t=document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2600); }
+
+let pin = ls.get('trivia.pin') || '';
+let S = null, offset = 0, es = null, audio = null, lastAudioKey = '', lastClues = 0;
+
+async function act(action, extra){
+  const r = await fetch('/api/host', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({pin, action, ...extra})});
+  const j = await r.json().catch(()=>({}));
+  if (!r.ok) throw new Error(j.error || 'Algo salió mal');
+  return j;
+}
+
+function renderPin(err){
+  app.innerHTML = `<div class="phone" style="justify-content:center">
+    <div><div class="eyebrow">Pantalla grande</div><div class="logo">Trivia <span>Night</span> Live</div></div>
+    <form class="card" id="pf">
+      <label for="pin">PIN del anfitrión<input id="pin" type="password" autocomplete="current-password" value="${esc(pin)}"></label>
+      ${err ? `<p style="color:var(--bad)">${esc(err)}</p>` : ''}
+      <button class="btn primary" type="submit">Abrir la pantalla del anfitrión</button>
+      <p class="muted">El PIN es <b>trivia</b>, a menos que lo hayas cambiado con HOST_PIN.</p>
+    </form></div>`;
+  document.getElementById('pf').onsubmit = async e => {
+    e.preventDefault(); pin = document.getElementById('pin').value;
+    try { await act('check'); ls.set('trivia.pin', pin); connect(); } catch (er) { renderPin(er.message); }
+  };
+}
+
+function connect(){
+  if (es) es.close();
+  es = new EventSource('/events?pin=' + encodeURIComponent(pin));
+  es.onmessage = ev => { statusEl.hidden = true; S = JSON.parse(ev.data); offset = S.now - Date.now(); render(); };
+  es.onerror = () => { statusEl.hidden = false; if (es.readyState === 2) setTimeout(connect, 2500); };
+  try { navigator.wakeLock?.request('screen').catch(()=>{}); } catch {}
+}
+
+function playAudio(src){
+  if (audio){ audio.pause(); audio = null; }
+  if (!src) return;
+  audio = new Audio(src);
+  audio.play().catch(()=>toast('Haz clic en el altavoz para reproducir el sonido'));
+}
+
+function joinUrl(){
+  const local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
+  if (local && S.joinUrls && S.joinUrls.length) return S.joinUrls[0];
+  return location.origin;
+}
+
+function next(){ act('next').catch(e=>toast(e.message)); }
+
+function optsHTML(q, reveal){
+  const counts = S.counts || [];
+  const total = counts.reduce((a,b)=>a+b,0) || 1;
+  return `<div class="opts">${q.options.map((o,i)=>{
+    let cls = `opt c${i}`;
+    if (reveal && !q.poll) cls += i===S.correct ? ' win' : ' dim';
+    const n = counts[i]||0, who = (S.who && S.who[i]) || [];
+    return `<div class="${cls}">${reveal?`<span class="bar" style="width:${Math.round(100*n/total)}%"></span>`:''}<span class="letter">${LET[i]}</span>
+      <span class="txt">${esc(o)}${reveal && who.length ? `<span class="who">${who.slice(0,8).map(esc).join(', ')}${who.length>8?' +'+(who.length-8):''}</span>`:''}</span>
+      ${reveal?`<span class="count">${q.poll?Math.round(100*n/total)+'%':n}</span>`:''}</div>`;
+  }).join('')}</div>`;
+}
+
+function render(){
+  if (!S) return;
+  const q = S.q;
+  const online = S.players.filter(p=>p.online);
+
+  // Sound: play automatically once when a sound question starts
+  const key = S.phase==='question' && q && q.audio ? S.qi+':'+q.audio : '';
+  if (key && key !== lastAudioKey) playAudio(q.audio);
+  if (!key && audio && S.phase!=='question'){ audio.pause(); audio=null; }
+  lastAudioKey = key;
+
+  let body = '';
+  if (S.phase === 'lobby'){
+    const url = joinUrl();
+    body = `<div class="joinbox">
+      <div class="steps">
+        <h2 style="font-size:clamp(2rem,5vw,3.4rem)">¡Saquen sus teléfonos!</h2>
+        <div>Escaneen el código o abran</div>
+        <div class="joinurl">${esc(url.replace(/^https?:\/\//,''))}</div>
+        <div>y escriban un apodo. No necesitan cuenta.</div>
+      </div>
+      <div class="center"><div class="qr" id="qr"></div></div>
+    </div>
+    <div class="chips">${S.players.length ? S.players.map(p=>`<span class="chip ${p.online?'':'off'}">${esc(p.name)}<button class="x" data-kick="${esc(p.id)}" aria-label="Quitar a ${esc(p.name)}">✕</button></span>`).join('') : '<span class="muted">Esperando a que se unan los jugadores…</span>'}</div>
+    ${S.total ? '' : '<p class="center" style="color:var(--bad)">No hay preguntas cargadas. Revisa questions.json y reinicia el servidor.</p>'}`;
+  } else if ((S.phase === 'question' || S.phase === 'reveal') && q && q.kind === 'clues'){
+    const reveal = S.phase === 'reveal';
+    const solvers = S.solvers || [];
+    const fresh = q.clues.length > lastClues && !reveal ? q.clues.length - 1 : -1;
+    lastClues = reveal ? 0 : q.clues.length;
+    const remaining = q.totalClues - q.clues.length;
+    body = `
+      <div class="row" style="justify-content:center"><span class="badge">Carrera de pistas · escribe la respuesta en tu teléfono</span></div>
+      ${reveal ? `<div class="center"><div class="eyebrow">La respuesta era</div><h1 class="answer">${esc(S.answer)}</h1></div>` : `<h1 class="qtext">${esc(q.text)}</h1>`}
+      <div class="clues">${q.clues.map((c,i)=>`<div class="clue ${i===fresh?'new':''}"><span class="num">Pista ${i+1}</span>${c.image?`<img alt="" src="${esc(c.image)}">`:''}<span class="ct">${esc(c.text)}</span></div>`).join('')}
+        ${Array.from({length:remaining}, (_,i)=>`<div class="clue hiddenclue"><span class="num">Pista ${q.clues.length+i+1}</span><span class="q">?</span></div>`).join('')}</div>
+      ${reveal ? '' : `<div class="row" style="justify-content:center;gap:16px;max-width:700px;width:100%;margin:0 auto"><div class="timebar"><i id="tbar"></i></div><div class="timer" id="tleft"></div></div>`}
+      <div class="chips">${solvers.length ? solvers.map(s=>`<span class="chip done">${s.place}º ${esc(s.name)}${reveal?` · +${s.points}`:''}</span>`).join('') : `<span class="muted">${reveal?'Nadie lo adivinó esta vez.':'¿Quién lo adivinará primero?'}</span>`}</div>
+      ${reveal ? '' : `<div class="center muted">${solvers.length} de ${online.length} lo adivinaron</div>`}`;
+  } else if ((S.phase === 'question' || S.phase === 'reveal') && q){
+    const reveal = S.phase === 'reveal';
+    const answered = online.filter(p=>p.answered).length;
+    body = `
+      <div class="row" style="justify-content:center">${q.poll?'<span class="badge">Encuesta · todos los que voten ganan 100</span>':''}${q.image?'<span class="badge">Ronda de imagen</span>':''}${q.audio?'<span class="badge">Ronda de sonido</span>':''}</div>
+      <h1 class="qtext">${esc(q.text)}</h1>
+      ${q.image ? `<div class="media"><img alt="" src="${esc(q.image)}"></div>` : ''}
+      ${q.audio ? `<div class="sound"><button class="speaker" id="play" aria-label="Reproducir el sonido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button><span class="muted">Clic para repetir</span></div>` : ''}
+      ${reveal ? '' : `<div class="row" style="justify-content:center;gap:16px;max-width:700px;width:100%;margin:0 auto"><div class="timebar"><i id="tbar"></i></div><div class="timer" id="tleft"></div></div>`}
+      ${optsHTML(q, reveal)}
+      ${reveal ? '' : `<div class="chips">${online.map(p=>`<span class="chip ${p.answered?'done':''}">${esc(p.name)}</span>`).join('')}</div><div class="center muted">${answered} de ${online.length} respondieron</div>`}`;
+  } else if (S.phase === 'board'){
+    const b = S.board.slice(0,10);
+    body = `<h1 class="qtext">Tabla de posiciones</h1><div class="board">${b.length ? b.map((e,i)=>`<div class="brow ${i===0?'first':''}"><span>${i+1}</span><span class="nm">${esc(e.name)}</span><span class="gain">${e.gained?'+'+e.gained:''}</span><span class="pts">${e.score.toLocaleString('es')}</span></div>`).join('') : '<p class="center muted">Todavía no hay jugadores.</p>'}</div>`;
+  } else if (S.phase === 'final'){
+    const b = S.board;
+    const order = [1,0,2].filter(i=>b[i]);
+    const h = {0:'200px',1:'150px',2:'110px'}, col = {0:'var(--gold)',1:'var(--b)',2:'var(--a)'};
+    body = `<h1 class="qtext">Y el ganador es…</h1>
+      <div class="podium">${order.map(i=>`<div class="pod"><div class="nm">${esc(b[i].name)}</div><div class="muted">${b[i].score.toLocaleString('es')} pts</div><div class="blk" style="height:${h[i]};background:${col[i]}">${i+1}</div></div>`).join('') || '<p class="muted">No hubo jugadores esta vez.</p>'}</div>
+      ${b.length>3 ? `<div class="board">${b.slice(3,15).map((e,j)=>`<div class="brow"><span>${j+4}</span><span class="nm">${esc(e.name)}</span><span></span><span class="pts">${e.score.toLocaleString('es')}</span></div>`).join('')}</div>` : ''}`;
+  }
+
+  const last = S.qi === S.total-1;
+  const nextLabel = {lobby:'Empezar juego', question:'Mostrar respuesta', reveal: last ? 'Resultados finales' : (q && q.poll ? 'Siguiente pregunta' : 'Ver posiciones'), board:'Siguiente pregunta'}[S.phase];
+  app.innerHTML = `<div class="wrap">
+    <div class="topbar">
+      <div class="row"><span class="pill">${online.length} jugador${online.length===1?'':'es'} conectado${online.length===1?'':'s'}</span></div>
+      <div class="row">${S.qi>=0 && S.phase!=='final' ? `<span class="pill">Pregunta ${S.qi+1} / ${S.total}</span>` : `<span class="pill">${S.total} preguntas</span>`}<button class="btn small" id="fs">Pantalla completa</button></div>
+    </div>
+    <div class="stage">${body}</div>
+    <div class="foot">
+      <span class="muted">Presiona <b>Espacio</b> para avanzar</span>
+      <div class="row">${S.phase==='final'
+        ? '<button class="btn" id="reset">Juego nuevo (borrar jugadores)</button><button class="btn primary" id="again">Jugar otra vez, mismos jugadores</button>'
+        : `${S.phase==='question' && q && q.kind==='clues' && q.clues.length<q.totalClues ? '<button class="btn" id="clue">Siguiente pista</button>' : ''}<button class="btn primary" id="next" ${!S.total?'disabled':''}>${nextLabel} →</button>`}</div>
+    </div></div>`;
+
+  const $ = id => document.getElementById(id);
+  $('fs').onclick = () => { (document.documentElement.requestFullscreen ? document.documentElement.requestFullscreen() : Promise.reject()).catch(()=>toast('La pantalla completa no está disponible aquí')); };
+  $('next') && ($('next').onclick = next);
+  $('clue') && ($('clue').onclick = () => act('clue').catch(e=>toast(e.message)));
+  $('again') && ($('again').onclick = () => act('again').catch(e=>toast(e.message)));
+  $('reset') && ($('reset').onclick = () => act('reset').catch(e=>toast(e.message)));
+  $('play') && ($('play').onclick = () => playAudio(q.audio));
+  app.querySelectorAll('[data-kick]').forEach(b => b.onclick = () => act('kick', {playerId:b.dataset.kick}).catch(e=>toast(e.message)));
+  const qr = $('qr');
+  if (qr){
+    if (window.QRCode) new QRCode(qr, {text: joinUrl(), width: 220, height: 220, colorDark:'#17123d', colorLight:'#ffffff'});
+    else qr.hidden = true;
+  }
+  tick();
+}
+
+function tick(){
+  if (!S || S.phase !== 'question' || !S.q) return;
+  const left = Math.max(0, S.endsAt - (Date.now()+offset));
+  const t = document.getElementById('tleft'); if (t) t.textContent = Math.ceil(left/1000);
+  const bar = document.getElementById('tbar'); if (bar) bar.style.width = (100*left/(S.q.time*1000)) + '%';
+}
+setInterval(tick, 200);
+
+document.addEventListener('keydown', e => {
+  if (!S || e.target.closest('input,button')) return;
+  if ((e.code === 'Space' || e.key === 'ArrowRight') && S.phase !== 'final'){ e.preventDefault(); next(); }
+});
+
+if (pin) act('check').then(connect).catch(()=>renderPin()); else renderPin();
+})();
+</script>
+</body>
+</html>

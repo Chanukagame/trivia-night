@@ -1,0 +1,226 @@
+[
+  {
+    "question": "El aceite de oliva que se usaba en el Beis Hamikdash provenía del pueblo de Tekoa.",
+    "options": [
+      "Verdadero",
+      "Falso"
+    ],
+    "correct": "Verdadero",
+    "seconds": 20
+  },
+  {
+    "question": "Adivina la canción",
+    "options": [
+      "Maoz Tzur",
+      "Sevivon",
+      "Oh Januka",
+      "Al Hanisim"
+    ],
+    "correct": "Maoz Tzur",
+    "audio": "maoz-tzur.mp3",
+    "seconds": 25
+  },
+  {
+    "type": "clues",
+    "question": "¿Qué palabra es? Adivina con las pistas",
+    "answer": "Menora",
+    "accept": [
+      "Menorah",
+      "Menorá",
+      "Menoráh",
+      "La Menora"
+    ],
+    "clues": [
+      {
+        "text": "7",
+        "image": "clue-siete.svg"
+      },
+      {
+        "text": "Oro",
+        "image": "clue-oro.svg"
+      },
+      {
+        "text": "Aceite de oliva",
+        "image": "clue-aceite.svg"
+      },
+      {
+        "text": "Kohen Gadol",
+        "image": "clue-kohen-gadol.svg"
+      }
+    ],
+    "clueSeconds": 8,
+    "seconds": 55
+  },
+  {
+    "question": "Completa la frase de Janucá: Nes Gadol... (נֵס גָּדוֹל...)",
+    "options": [
+      "נַעֲשָׂה פֹה · Naasá po",
+      "הָיָה פַּעַם · Hayá paam",
+      "הָיָה שָׁם · Hayá sham",
+      "קָרָה לָנוּ · Kará lanu"
+    ],
+    "correct": "הָיָה שָׁם · Hayá sham",
+    "seconds": 25
+  },
+  {
+    "question": "Es costumbre comer comida de estilo israelí en Januka.",
+    "options": [
+      "Verdadero",
+      "Falso"
+    ],
+    "correct": "Falso",
+    "seconds": 20
+  },
+  {
+    "question": "Adivina la canción",
+    "options": [
+      "Oh Januka",
+      "Sevivon",
+      "Al Hanisim",
+      "Maoz Tzur"
+    ],
+    "correct": "Sevivon",
+    "audio": "sevivon.mp3",
+    "seconds": 25
+  },
+  {
+    "type": "clues",
+    "question": "¿Qué palabra es? Adivina con las pistas",
+    "answer": "Dreidel",
+    "accept": [
+      "Dreidl",
+      "Draidel",
+      "Dreydel",
+      "Sevivon",
+      "Perinola",
+      "Trompo"
+    ],
+    "clues": [
+      {
+        "text": "Juego",
+        "image": "clue-juego.svg"
+      },
+      {
+        "text": "Alef Bet",
+        "image": "clue-alef-bet.svg"
+      },
+      {
+        "text": "4",
+        "image": "clue-cuatro.svg"
+      },
+      {
+        "text": "Cueva",
+        "image": "clue-cueva.svg"
+      }
+    ],
+    "clueSeconds": 8,
+    "seconds": 55
+  },
+  {
+    "question": "Completa la frase de Janucá: Al Hanisim... (עַל הַנִּסִּים...)",
+    "options": [
+      "וְעַל הַתְּשׁוּעָה · Veal hateshuá",
+      "וְעַל הַפֻּרְקָן · Veal hapurkan",
+      "וְעַל הַנִּפְלָאוֹת · Veal haniflaot",
+      "וְעַל הַנֶּחָמָה · Veal hanejamá"
+    ],
+    "correct": "וְעַל הַפֻּרְקָן · Veal hapurkan",
+    "seconds": 25
+  },
+  {
+    "question": "Encendieron la Janukia en el Beit Hamikdash y se mantuvo encendida durante 8 días.",
+    "options": [
+      "Verdadero",
+      "Falso"
+    ],
+    "correct": "Falso",
+    "seconds": 20
+  },
+  {
+    "question": "Adivina la canción",
+    "options": [
+      "Oh Januka",
+      "Al Hanisim",
+      "Maoz Tzur",
+      "Sevivon"
+    ],
+    "correct": "Oh Januka",
+    "audio": "oh-januka.mp3",
+    "seconds": 25
+  },
+  {
+    "question": "Completa la frase de Janucá: Tikon Beit Tefilati... (תִּכּוֹן בֵּית תְּפִלָּתִי...)",
+    "options": [
+      "לְךָ נָאֶה לְהוֹדוֹת · Lejá naé lehodot",
+      "לְךָ נָאֶה לְהִתְפַּלֵּל · Lejá naé lehitpalel",
+      "לְךָ נָאֶה לְשַׁבֵּחַ · Lejá naé leshabeaj",
+      "לְךָ נָאֶה לְהִשְׁתַּחֲווֹת · Lejá naé lehishtajavot"
+    ],
+    "correct": "לְךָ נָאֶה לְשַׁבֵּחַ · Lejá naé leshabeaj",
+    "seconds": 25
+  },
+  {
+    "question": "El nombre del emperador griego en la historia de Januka era Antiojus.",
+    "options": [
+      "Verdadero",
+      "Falso"
+    ],
+    "correct": "Verdadero",
+    "seconds": 20
+  },
+  {
+    "question": "Adivina la canción",
+    "options": [
+      "Maoz Tzur",
+      "Al Hanisim",
+      "Sevivon",
+      "Oh Januka"
+    ],
+    "correct": "Al Hanisim",
+    "audio": "al-hanisim.mp3",
+    "seconds": 25
+  },
+  {
+    "question": "Completa la frase de Janucá: Mi Kamoja... (מִי כָמוֹכָה...)",
+    "options": [
+      "גָּדוֹל וְנוֹרָא בְּתִפְאֶרֶת · Gadol venorá betiferet",
+      "מֶלֶךְ הַכָּבוֹד וְהַתִּפְאָרֶת · Mélej hakavod vehatiferet",
+      "עֹשֵׂה פֶלֶא וְנוֹרָא · Osé fele venorá",
+      "בָּאֵלִים ה׳ · Baelim Hashem"
+    ],
+    "correct": "בָּאֵלִים ה׳ · Baelim Hashem",
+    "seconds": 25
+  },
+  {
+    "type": "clues",
+    "question": "¿Qué palabra es? Adivina con las pistas",
+    "answer": "Yehudis",
+    "accept": [
+      "Yehudit",
+      "Yehudith",
+      "Judit",
+      "Judith",
+      "Yehudís"
+    ],
+    "clues": [
+      {
+        "text": "Queso",
+        "image": "clue-queso.svg"
+      },
+      {
+        "text": "Vino",
+        "image": "clue-vino.svg"
+      },
+      {
+        "text": "Espada",
+        "image": "clue-espada.svg"
+      },
+      {
+        "text": "Valiente",
+        "image": "clue-valiente.svg"
+      }
+    ],
+    "clueSeconds": 8,
+    "seconds": 55
+  }
+]

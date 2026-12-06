@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17123d">
+<title>Trivia Night Live</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="app"><div class="phone"><div class="logo">Trivia <span>Night</span></div><p class="muted">Cargando…</p></div></div>
+<div class="status" id="status" hidden>Reconectando…</div>
+<script>
+(() => {
+'use strict';
+const app = document.getElementById('app');
+const statusEl = document.getElementById('status');
+const LET = ['A','B','C','D'];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls = { get(k){ try { return localStorage.getItem(k); } catch { return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch {} }, del(k){ try { localStorage.removeItem(k); } catch {} } };
+function toast(msg){ const t=document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2600); }
+
+let id = ls.get('trivia.id');
+let S = null, offset = 0, es = null, joining = false, sending = null;
+
+async function post(url, body){
+  const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  const j = await r.json().catch(()=>({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || 'Algo salió mal'), {status:r.status});
+  return j;
+}
+
+async function resume(){
+  if (!id) return renderJoin();
+  try { await post('/api/join', {id}); connect(); }
+  catch { id = null; ls.del('trivia.id'); renderJoin(); }
+}
+
+async function join(name){
+  if (!name.trim()) return toast('Escribe un apodo');
+  joining = true; renderJoin();
+  try {
+    const r = await post('/api/join', {name});
+    id = r.id; ls.set('trivia.id', id); ls.set('trivia.nick', name);
+    if (r.name !== name.trim()) toast('Ese nombre ya estaba en uso, así que eres ' + r.name);
+    connect();
+  } catch (e) { toast(e.message); }
+  joining = false;
+  if (!S) renderJoin();
+}
+
+function connect(){
+  if (es) es.close();
+  es = new EventSource('/events?id=' + encodeURIComponent(id));
+  es.onmessage = ev => { statusEl.hidden = true; S = JSON.parse(ev.data); offset = S.now - Date.now(); render(); };
+  es.onerror = () => {
+    statusEl.hidden = false;
+    if (es.readyState === 2) setTimeout(resume, 2000); // server restarted or forgot us
+  };
+}
+
+async function pick(i){
+  if (!S || S.phase !== 'question' || (S.me && S.me.picked !== null) || sending !== null) return;
+  sending = i; render();
+  try { await post('/api/answer', {id, qi:S.qi, c:i}); if (navigator.vibrate) navigator.vibrate(30); }
+  catch (e) { toast(e.message); sending = null; render(); }
+}
+
+function renderJoin(){
+  const nick = ls.get('trivia.nick') || '';
+  app.innerHTML = `<div class="phone" style="justify-content:center">
+    <div><div class="eyebrow">Trivia en grupo</div><div class="logo">Trivia <span>Night</span></div></div>
+    <form class="card" id="jf">
+      <label for="jname">Tu apodo<input id="jname" maxlength="18" autocomplete="nickname" placeholder="p. ej. Maestro Macabeo" value="${esc(nick)}"></label>
+      <button class="btn primary" type="submit" ${joining?'disabled':''}>${joining?'Entrando…':'Entrar al juego'}</button>
+    </form>
+    <p class="muted center">Deja esta página abierta. Tus respuestas aparecen en la pantalla grande.</p>
+  </div>`;
+  document.getElementById('jf').onsubmit = e => { e.preventDefault(); join(document.getElementById('jname').value); };
+}
+
+function render(){
+  if (!S) return;
+  const me = S.me;
+  if (!me){ id = null; ls.del('trivia.id'); if (es) es.close(); return renderJoin(); }
+  if (S.phase !== 'question') sending = null;
+  const picked = me.picked !== null ? me.picked : sending;
+  const isClues = S.q && S.q.kind === 'clues';
+  const clueChips = () => S.q.clues.map((c,i)=>`<span>${i+1}. ${esc(c.text)}</span>`).join('');
+  // While typing a guess, update only the clue list so the keyboard and typed text stay put
+  const form = document.getElementById('gform');
+  if (S.phase === 'question' && isClues && !me.place && form && form.dataset.qi === String(S.qi)){
+    document.getElementById('cluelist').innerHTML = clueChips();
+    return;
+  }
+  let body = '';
+  if (S.phase === 'question' && isClues){
+    body = me.place
+      ? `<div class="result good"><h2>¡Lo adivinaste!</h2><p style="font-size:1.4rem;font-weight:700">${me.place}º lugar</p><p>Mira la pantalla grande</p></div>`
+      : `<div class="center"><div class="eyebrow">Pregunta ${S.qi+1} de ${S.total} · carrera de pistas</div>
+          <h2 style="font-size:1.3rem;margin-top:6px">${esc(S.q.text)}</h2></div>
+        <div class="timebar" style="flex:none"><i id="tbar"></i></div>
+        <div class="cluelist" id="cluelist">${clueChips()}</div>
+        <form class="guess" id="gform" data-qi="${S.qi}" autocomplete="off">
+          <input id="gtext" maxlength="40" placeholder="Escribe tu respuesta" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Tu respuesta">
+          <button class="btn primary" type="submit">Enviar</button>
+        </form>
+        <p class="muted center" id="gmsg">Puedes intentar las veces que quieras. ¡Gana el más rápido!</p>`;
+  } else if (S.phase === 'reveal' && isClues){
+    body = me.place
+      ? `<div class="result good"><h2>¡Correcto!</h2><p style="font-size:1.4rem;font-weight:700">${me.place}º lugar · +${me.gained} puntos</p></div>`
+      : `<div class="result bad"><h2>Se acabó el tiempo</h2><p>La respuesta era: ${esc(S.answer)}</p></div>`;
+    body += `<div class="card center"><div class="eyebrow">Tu posición</div><div class="big">#${me.rank}</div></div>`;
+  } else if (S.phase === 'lobby'){
+    body = `<div class="card center"><div class="big">¡Ya estás dentro!</div><p class="muted">Mira la pantalla grande. El juego empieza pronto. ${S.playerCount} jugador${S.playerCount===1?'':'es'} hasta ahora.</p></div>`;
+  } else if (S.phase === 'question' && S.q){
+    if (picked !== null && picked !== undefined){
+      body = `<div class="card center"><div class="eyebrow">Pregunta ${S.qi+1} de ${S.total}</div>
+        <div class="opt c${picked}" style="justify-content:center"><span class="letter">${LET[picked]}</span><span class="txt">${esc(S.q.options[picked])}</span></div>
+        <div class="big">${S.q.poll?'Voto registrado':'Respuesta enviada'}</div><p class="muted">Esperando a los demás…</p></div>`;
+    } else {
+      body = `<div class="center"><div class="eyebrow">Pregunta ${S.qi+1} de ${S.total}${S.q.hasImage?' · mira la pantalla':''}${S.q.hasAudio?' · escucha':''}</div>
+        <h2 style="font-size:1.3rem;margin-top:6px">${esc(S.q.text)}</h2></div>
+        <div class="timebar" style="flex:none"><i id="tbar"></i></div>
+        <div class="pbtns">${S.q.options.map((o,i)=>`<button class="opt c${i}" data-pick="${i}"><span class="letter">${LET[i]}</span><span class="txt">${esc(o)}</span></button>`).join('')}</div>`;
+    }
+  } else if (S.phase === 'reveal' && S.q){
+    const ok = S.correct;
+    if (S.q.poll) body = `<div class="result neutral"><h2>${me.picked!==null?'¡Gracias por votar!':'No votaste esta vez'}</h2><p>${me.picked!==null?'+100 puntos':''}</p></div>`;
+    else if (me.picked === null) body = `<div class="result bad"><h2>Se acabó el tiempo</h2><p>La respuesta era ${LET[ok]}: ${esc(S.q.options[ok])}</p></div>`;
+    else if (me.picked === ok) body = `<div class="result good"><h2>¡Correcto!</h2><p style="font-size:1.4rem;font-weight:700">+${me.gained} puntos</p></div>`;
+    else body = `<div class="result bad"><h2>Incorrecto</h2><p>La respuesta era ${LET[ok]}: ${esc(S.q.options[ok])}</p></div>`;
+    body += `<div class="card center"><div class="eyebrow">Tu posición</div><div class="big">#${me.rank}</div></div>`;
+  } else if (S.phase === 'board'){
+    body = `<div class="card center"><div class="eyebrow">Tu posición</div><div class="big">#${me.rank}</div>
+      <p class="muted">${me.ahead ? `${me.ahead.gap.toLocaleString('es')} puntos detrás de ${esc(me.ahead.name)}` : '¡Vas en primer lugar!'}</p></div>`;
+  } else if (S.phase === 'final'){
+    body = `<div class="result ${me.rank===1?'good':'neutral'}"><div class="eyebrow">Resultados finales</div>
+      <h2>${me.rank===1?'¡Ganaste!':'Terminaste en el puesto #'+me.rank}</h2><p>${me.score.toLocaleString('es')} puntos</p></div>`;
+  }
+  app.innerHTML = `<div class="phone">
+    <div class="row" style="justify-content:space-between"><span class="pill">${esc(me.name)}</span><span class="pill">${me.score.toLocaleString('es')} pts</span></div>
+    ${body}</div>`;
+  app.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => pick(Number(b.dataset.pick)));
+  const gf = document.getElementById('gform');
+  if (gf){ gf.onsubmit = e => { e.preventDefault(); guess(); }; }
+  tick();
+}
+
+let guessing = false;
+async function guess(){
+  const inp = document.getElementById('gtext'), msg = document.getElementById('gmsg');
+  const text = inp.value.trim();
+  if (!text || guessing || !S) return;
+  guessing = true;
+  try {
+    const r = await post('/api/guess', {id, qi:S.qi, text});
+    if (r.correct){ if (navigator.vibrate) navigator.vibrate([40,40,40]); S.me.place = r.place; render(); }
+    else {
+      msg.textContent = `“${text}” no es. ¡Intenta otra vez!`;
+      inp.value = ''; inp.classList.remove('shake'); void inp.offsetWidth; inp.classList.add('shake'); inp.focus();
+    }
+  } catch (e) { if (msg) msg.textContent = e.message; }
+  guessing = false;
+}
+
+function tick(){
+  const bar = document.getElementById('tbar');
+  if (bar && S && S.q){ const left = Math.max(0, S.endsAt - (Date.now()+offset)); bar.style.width = (100*left/(S.q.time*1000)) + '%'; }
+}
+setInterval(tick, 200);
+
+resume();
+})();
+</script>
+</body>
+</html>
