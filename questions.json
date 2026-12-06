@@ -86,15 +86,16 @@
   {
     "type": "clues",
     "question": "¿Qué palabra es? Adivina con las pistas",
-    "answer": "Dreidel",
-    "accept": [
-      "Dreidl",
-      "Draidel",
-      "Dreydel",
-      "Sevivon",
-      "Perinola",
-      "Trompo"
-    ],
+   "answer": "Sevivon",
+"accept": [
+  "Dreidel",
+  "Dreidl",
+  "Draidel",
+  "Dreydel",
+  "Sivivon",
+  "Perinola",
+  "Trompo"
+],
     "clues": [
       {
         "text": "Juego",
@@ -194,14 +195,13 @@
   {
     "type": "clues",
     "question": "¿Qué palabra es? Adivina con las pistas",
-    "answer": "Yehudis",
-    "accept": [
-      "Yehudit",
-      "Yehudith",
-      "Judit",
-      "Judith",
-      "Yehudís"
-    ],
+   "answer": "Yehudit",
+"accept": [
+  "Yehudis",
+  "Yehudith",
+  "Judit",
+  "Judith"
+],
     "clues": [
       {
         "text": "Queso",
